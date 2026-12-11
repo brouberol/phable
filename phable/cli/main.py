@@ -20,6 +20,7 @@ from phable.cli.set import set_task_fields
 from phable.cli.show import show_task
 from phable.cli.subscribe import subscribe_to_task
 from phable.config import config
+from phable.logging import init_logging
 from phable.phabricator import PhabricatorClient
 
 
@@ -49,6 +50,7 @@ cli.add_command(edit_task)
 
 
 def runcli():
+    init_logging()
     # Dump the in-memory cache to disk when existing the CLI
     atexit.register(cache.dump)
     cli(max_content_width=120)

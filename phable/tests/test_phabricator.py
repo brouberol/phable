@@ -436,3 +436,29 @@ def test_find_milestones_for_project(milestones_response):
     assert milestones[0]["phid"] == "PHID-PROJ-milestone1"
     assert milestones[2]["phid"] == "PHID-PROJ-milestone3"
     assert milestones[2]["fields"]["status"] == "active"
+
+
+@responses.activate
+def test_find_tasks_follows_cursor():
+    def maniphest_search_callback(request):
+        payload = parse_qs(request.body)
+        if "after" not in payload:
+            body = {"data": [{"id": 1}], "cursor": {"after": "1"}}
+        else:
+            body = {"data": [{"id": 2}], "cursor": {"after": None}}
+        return (200, {}, json.dumps({"result": body, "error_code": None}))
+
+    responses.add_callback(
+        responses.POST,
+        base_url + "api/maniphest.search",
+        callback=maniphest_search_callback,
+        content_type="application/json",
+    )
+
+    client = PhabricatorClient(base_url, token)
+    tasks = client.find_tasks(column_phids=["PHID-PCOL-123"])
+
+    assert [task["id"] for task in tasks] == [1, 2]
+    second_page_payload = parse_qs(responses.calls[1].request.body)
+    assert second_page_payload["after"] == ["1"]
+    assert second_page_payload["constraints[columnPHIDs][0]"] == ["PHID-PCOL-123"]

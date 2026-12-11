@@ -1,3 +1,4 @@
+import logging
 from collections import defaultdict
 from typing import Optional, Any
 
@@ -7,6 +8,9 @@ from click import Context
 from phable.cli.utils import find_project_phid_by_title, project_phid_option
 from phable.config import config
 from phable.phabricator import PhabricatorClient
+
+
+logger = logging.getLogger(__name__)
 
 
 @click.command(name="move-project-tasks")
@@ -88,7 +92,7 @@ def move_project_tasks(
     )
 
     if not tasks_with_columns:
-        click.echo(f"No tasks to move from '{source_milestone['fields']['name']}'.")
+        logger.info("No tasks to move from '%s'.", source_milestone["fields"]["name"])
         return
 
     # Group by column for summary display
@@ -96,18 +100,20 @@ def move_project_tasks(
     for task, col_phid in tasks_with_columns:
         by_column[col_phid].append(task)
 
-    click.echo(
-        f"\nMoving tasks from '{source_milestone['fields']['name']}' → '{target_milestone['fields']['name']}':"
+    logger.info(
+        "Moving tasks from '%s' → '%s':",
+        source_milestone["fields"]["name"],
+        target_milestone["fields"]["name"],
     )
     for col_phid, col_tasks in by_column.items():
-        click.echo(f"  {source_col_name[col_phid]}: {len(col_tasks)} task(s)")
-    click.echo(f"\n  Total: {len(tasks_with_columns)} task(s)")
+        logger.info("  %s: %d task(s)", source_col_name[col_phid], len(col_tasks))
+    logger.info("  Total: %d task(s)", len(tasks_with_columns))
 
     moved = client.move_tasks_to_milestone(
         source_milestone["phid"], target_milestone["phid"], ignored_columns
     )
-    click.echo(
-        f"\nMoved {len(moved)} task(s) to '{target_milestone['fields']['name']}'."
+    logger.info(
+        "Moved %d task(s) to '%s'.", len(moved), target_milestone["fields"]["name"]
     )
 
 
