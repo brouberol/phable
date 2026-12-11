@@ -73,6 +73,24 @@ class PhabricatorClient:
         except requests.RequestException as e:
             raise Exception(f"API request failed: {str(e)}")
 
+    def _search_all(
+        self, path: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
+        """Return the results of all pages of a search API method.
+
+        The *.search methods return one page of results and a cursor. Send
+        the "after" value of the cursor in the next request to get the next
+        page. Stop when the "after" value is empty.
+        """
+        page_params = dict(params or {})
+        search_results = []
+        while True:
+            page = self._make_request(path, params=page_params)["result"]
+            search_results += page["data"]
+            if not (after := page["cursor"]["after"]):
+                return search_results
+            page_params["after"] = after
+
     def create_or_edit_task(
         self, params: dict[str, Any], task_id: Optional[int] = None
     ) -> dict[str, Any]:
@@ -192,10 +210,10 @@ class PhabricatorClient:
                 task["comments"].append(comment)
 
     def find_task_transactions(self, task_id: int) -> list[dict[str, Any]]:
-        return self._make_request(
+        return self._search_all(
             "transaction.search",
             params={"objectIdentifier": Task.from_int(task_id)},
-        )["result"]["data"]
+        )
 
     def find_tasks(
         self,
@@ -230,24 +248,20 @@ class PhabricatorClient:
                 params[f"constraints[projects][{i}]"] = f"not({descendant_phid})"
         if updated_since:
             params["constraints[modifiedStart]"] = str(updated_since)
-        return self._make_request("maniphest.search", params=params)["result"]["data"]
+        return self._search_all("maniphest.search", params=params)
 
     def find_descendant_project_phids(self, project_phid: str) -> list[str]:
         """Return the PHIDs of all subprojects and milestones of the given project"""
-        phids = []
-        params = {"constraints[ancestors][0]": project_phid}
-        while True:
-            result = self._make_request("project.search", params=params)["result"]
-            phids += [project["phid"] for project in result["data"]]
-            if not (after := result["cursor"]["after"]):
-                return phids
-            params["after"] = after
+        descendant_projects = self._search_all(
+            "project.search", params={"constraints[ancestors][0]": project_phid}
+        )
+        return [project["phid"] for project in descendant_projects]
 
     def find_subtasks(self, parent_id: int) -> list[dict[str, Any]]:
         """Return details of all Maniphest subtasks of the provided task id"""
-        return self._make_request(
+        return self._search_all(
             "maniphest.search", params={"constraints[parentIDs][0]": parent_id}
-        )["result"]["data"]
+        )
 
     @cached
     def find_parent_task(self, subtask_id: int) -> Optional[dict[str, Any]]:
@@ -295,7 +309,7 @@ class PhabricatorClient:
         params = {}
         for i, phid in enumerate(phids):
             params[f"constraints[phids][{i}]"] = phid
-        return self._make_request("project.search", params=params)["result"]["data"]
+        return self._search_all("project.search", params=params)
 
     @cached
     def current_user(self) -> dict[str, Any]:
@@ -347,9 +361,9 @@ class PhabricatorClient:
         project_phid: str,
     ) -> list[dict[str, Any]]:
         """Return the details of each column in a given project"""
-        return self._make_request(
+        return self._search_all(
             "project.column.search", params={"constraints[projects][0]": project_phid}
-        )["result"]["data"]
+        )
 
     @cached(ttl=timedelta(days=1))
     def get_project_current_milestone_phid(self, project_phid: str) -> Optional[str]:
@@ -506,14 +520,14 @@ class PhabricatorClient:
         self, parent_phid: str, status: str = "all"
     ) -> list[dict[str, Any]]:
         """Return all milestones for the given parent project, ordered by milestone sequence number."""
-        milestones = self._make_request(
+        milestones = self._search_all(
             "project.search",
             params={
                 "constraints[isMilestone]": "true",
                 "constraints[parents][0]": parent_phid,
                 "constraints[status]": status,
             },
-        )["result"]["data"]
+        )
         return sorted(milestones, key=lambda m: m["fields"]["milestone"])
 
     @cached
