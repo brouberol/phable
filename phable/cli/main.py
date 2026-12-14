@@ -12,6 +12,7 @@ from phable.cli.config import _config
 from phable.cli.create import create_task
 from phable.cli.edit import edit_task
 from phable.cli.list import list_tasks
+from phable.cli.milestone import milestone
 from phable.cli.move import move_task
 from phable.cli.move_project_tasks import move_project_tasks
 from phable.cli.parent import parent
@@ -46,6 +47,7 @@ cli.add_command(list_tasks)
 cli.add_command(parent)
 cli.add_command(set_task_fields)
 cli.add_command(edit_task)
+cli.add_command(milestone)
 
 
 def runcli():
