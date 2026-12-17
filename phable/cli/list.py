@@ -1,3 +1,4 @@
+import logging
 from typing import Optional
 from datetime import datetime, UTC, timedelta
 import click
@@ -11,6 +12,9 @@ from phable.config import config
 from phable.display import TaskFormat, display_tasks
 from phable.phabricator import PhabricatorClient
 from phable.task import TaskStatus
+
+
+logger = logging.getLogger(__name__)
 
 
 @click.command(name="list")
@@ -93,15 +97,11 @@ def list_tasks(
 
     """
     if not any((columns, owner, milestone)):
-        click.echo(
-            click.style(
-                "None of the --columns, --owner or --milestone flags were passed. "
-                "The task search will be extremely wide, as it will return all open tasks. ",
-                fg="yellow",
-            ),
-            err=True,
+        logger.warning(
+            "None of the --columns, --owner or --milestone flags were passed. "
+            "The task search will be extremely wide, as it will return all open tasks. "
         )
-        if not click.confirm("Continue?"):
+        if not click.confirm("Continue?", err=True):
             ctx.exit()
 
     if owner:

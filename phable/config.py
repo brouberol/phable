@@ -1,4 +1,5 @@
 import getpass
+import logging
 import os
 import sys
 from configparser import ConfigParser
@@ -15,6 +16,8 @@ CONFIG_HOME_PER_PLATFORM = {
     "windows": Path("c:/", "Users", getpass.getuser(), "AppData", "Local", "Programs"),
 }
 config_filepath = CONFIG_HOME_PER_PLATFORM[sys.platform] / "phable" / "config.ini"
+
+logger = logging.getLogger(__name__)
 
 
 def get_from_config_or_env(config_value: str, env_var_name: str) -> str:
@@ -74,13 +77,9 @@ class Config:
     def __post_init__(self):
         if _warnings:
             for warn in _warnings:
-                click.echo(click.style(warn, fg="yellow"), err=True)
-            click.echo(
-                click.style(
-                    "Refer to https://github.com/brouberol/phable?tab=readme-ov-file#setup to get setup",
-                    fg="yellow",
-                ),
-                err=True,
+                logger.warning(warn)
+            logger.warning(
+                "Refer to https://github.com/brouberol/phable?tab=readme-ov-file#setup to get setup"
             )
         return len(_warnings) == 0
 

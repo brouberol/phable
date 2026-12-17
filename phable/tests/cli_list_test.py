@@ -2,6 +2,7 @@ from click.testing import CliRunner
 
 from phable.cli.list import list_tasks
 from phable.config import config
+from phable.logging import init_logging
 
 
 class DummyPhabricatorClient:
@@ -43,6 +44,7 @@ class DummyPhabricatorClient:
 
 def test_list_tasks_passes_statuses_and_queries_once_without_owner(monkeypatch):
     monkeypatch.setattr(config, "phabricator_default_project_phid", "PHID-PROJ-123")
+    init_logging()
     client = DummyPhabricatorClient()
 
     result = CliRunner().invoke(
@@ -50,11 +52,12 @@ def test_list_tasks_passes_statuses_and_queries_once_without_owner(monkeypatch):
         ["--status", "open", "--status", "duplicate"],
         obj=client,
     )
+
     assert result.exit_code == 1
-    assert result.output.strip() == (
+    assert result.stderr == (
         "None of the --columns, --owner or --milestone flags were passed. "
         "The task search will be extremely wide, as it will return all open tasks. \n"
-        "Continue? [y/N]:Aborted!"
+        "Continue? [y/N]:Aborted!\n"
     )
 
 
